@@ -1,56 +1,56 @@
 # 🚀 دليل التشغيل الكامل (Setup Guide)
 
-الدليل هذا يمشي معاك من جهاز فاضي لين التطبيق يخدم عندك. كل خطوة فيها وين تلقى المعلومة، وفي الآخر جدول لحل المشاكل الشائعة.
+يرافقك هذا الدليل من جهاز خالٍ حتى يعمل التطبيق لديك. وتوضح كل خطوة مصدر المعلومة المطلوبة، ويختتم الدليل بجدول لحل المشكلات الشائعة.
 
 > **English:** Step-by-step local setup: requirements, Supabase (database + storage), Gemini and Voyage API keys, every `.env` variable, running the app, and a troubleshooting table.
 
-**المحتوى:**
+**المحتويات:**
 
 1. [المتطلبات](#1-المتطلبات-requirements)
 2. [تنزيل المشروع](#2-تنزيل-المشروع-clone)
-3. [تجهيز Supabase](#3-تجهيز-supabase)
+3. [تهيئة Supabase](#3-تهيئة-supabase)
 4. [مفتاح Gemini](#4-مفتاح-gemini)
 5. [مفتاح Voyage AI](#5-مفتاح-voyage-ai)
 6. [ملف الإعدادات .env](#6-ملف-الإعدادات-env)
 7. [التثبيت والتشغيل](#7-التثبيت-والتشغيل-install--run)
-8. [تأكد إن كل شي يخدم](#8-تأكد-إن-كل-شي-يخدم-checklist)
-9. [حل المشاكل الشائعة](#9-حل-المشاكل-الشائعة-troubleshooting)
-10. [قبل النشر أونلاين](#10-قبل-النشر-أونلاين-production)
+8. [التحقق من عمل التطبيق](#8-التحقق-من-عمل-التطبيق-checklist)
+9. [حل المشكلات الشائعة](#9-حل-المشكلات-الشائعة-troubleshooting)
+10. [قبل النشر على الإنترنت](#10-قبل-النشر-على-الإنترنت-production)
 
 ---
 
 ## 1. المتطلبات (Requirements)
 
-| البرنامج | الإصدار | كيف تتأكد |
+| البرنامج | الإصدار | طريقة التحقق |
 |---|---|---|
 | PHP | 8.2 أو أحدث | `php -v` |
 | Composer | 2 | `composer -V` |
 | Node.js | 20 أو أحدث | `node -v` |
 | Git | أي إصدار حديث | `git --version` |
 
-وتحتاج حسابات مجانية في: [Supabase](https://supabase.com) و[Google AI Studio](https://aistudio.google.com) و[Voyage AI](https://www.voyageai.com).
+وتحتاج كذلك إلى حسابات مجانية في: [Supabase](https://supabase.com) و[Google AI Studio](https://aistudio.google.com) و[Voyage AI](https://www.voyageai.com).
 
 ### إضافات PHP المطلوبة (Extensions)
 
-التطبيق يتصل بـPostgreSQL، فلازم إضافات `pdo_pgsql` و`pgsql` تكون مفعّلة. تأكد بالأمر:
+يتصل التطبيق بقاعدة PostgreSQL، لذا يجب تفعيل الإضافتين `pdo_pgsql` و`pgsql`. للتحقق نفّذ:
 
 ```bash
 php -m
 ```
 
-لازم تلقى في القائمة: `pdo_pgsql`، `pgsql`، `mbstring`، `openssl`، `curl`، `fileinfo`، `zip`.
+يجب أن تظهر في القائمة: `pdo_pgsql`، `pgsql`، `mbstring`، `openssl`، `curl`، `fileinfo`، `zip`.
 
-**لو ناقصين (على Windows):**
+**إذا كانت ناقصة (على Windows):**
 
-1. اعرف مكان ملف الإعدادات: `php --ini` (السطر `Loaded Configuration File`).
-2. افتح `php.ini` وشيل `;` من قدام الأسطر هذي:
+1. حدّد موقع ملف الإعدادات بالأمر `php --ini` (السطر `Loaded Configuration File`).
+2. افتح الملف `php.ini` واحذف الفاصلة المنقوطة `;` من بداية الأسطر التالية:
    ```ini
    extension=pdo_pgsql
    extension=pgsql
    extension=fileinfo
    extension=zip
    ```
-3. احفظ، وعاود شغّل `php -m` تتأكد.
+3. احفظ الملف، ثم أعد تنفيذ `php -m` للتأكد.
 
 ---
 
@@ -63,94 +63,94 @@ cd AiSmartPlan
 
 ---
 
-## 3. تجهيز Supabase
+## 3. تهيئة Supabase
 
-Supabase يعطينا حاجتين: **قاعدة البيانات** (PostgreSQL مع pgvector) و**تخزين الملفات** (Storage).
+توفّر منصة Supabase أمرين: **قاعدة البيانات** (PostgreSQL مع إضافة pgvector) و**تخزين الملفات** (Storage).
 
 ### 3.1 إنشاء المشروع
 
-1. من لوحة Supabase اضغط **New project**.
-2. اكتب اسم المشروع، واختار **Database password** قوي، و**احفظه** (تحتاجه في `.env`، وSupabase ما يعرضهولكش مرة ثانية).
-3. **Region:** اختار **Europe** (الأقرب لليبيا).
-4. **Data access:**
-   - ❌ **Enable Data API**: شيل الصح. التطبيق ما يستعملهاش.
-   - ❌ **Grant API access to new tables automatically**: شيل الصح.
-   - ✅ **Enable RLS on new tables automatically**: حط صح، كقفل احتياطي.
-5. اضغط **Create new project** واستنى لين يجهز.
+1. من لوحة Supabase اختر **New project**.
+2. اكتب اسم المشروع، واختر **كلمة مرور قوية لقاعدة البيانات** (Database password) **واحفظها**؛ إذ ستحتاج إليها في ملف `.env`، ولن تعرضها Supabase مرة أخرى.
+3. **المنطقة (Region):** اختر **Europe** لأنها الأقرب جغرافياً.
+4. **إعدادات الوصول إلى البيانات (Data access):**
+   - ❌ **Enable Data API**: ألغِ التحديد، فالتطبيق لا يستخدمها.
+   - ❌ **Grant API access to new tables automatically**: ألغِ التحديد.
+   - ✅ **Enable RLS on new tables automatically**: حدّده، ليكون طبقة حماية احتياطية.
+5. اختر **Create new project** وانتظر حتى يكتمل الإعداد.
 
-> **ليش نطفوا الـData API؟** المتصفح ما يكلمش القاعدة مباشرة، Laravel هو الوحيد اللي يكلمها. فأي باب ما نستعملوهوش نسكروه. وRLS ما يأثرش على Laravel لأنه يتصل كمالك الجداول.
+> **لماذا تُعطَّل واجهة Data API؟** لأن المتصفح لا يتصل بقاعدة البيانات مباشرة، وتطبيق Laravel وحده هو الذي يتعامل معها؛ فيُغلق كل منفذ لا حاجة إليه. ولا تؤثر خاصية RLS على Laravel لأنه يتصل بصفته مالك الجداول.
 
 ### 3.2 بيانات الاتصال بقاعدة البيانات
 
-1. فوق في لوحة المشروع اضغط **Connect**.
-2. اختار **Session pooler** (المنفذ `5432`).
-3. تلقى رابط بالشكل هذا:
+1. من أعلى لوحة المشروع اختر **Connect**.
+2. اختر **Session pooler** (المنفذ `5432`).
+3. سيظهر لك رابط على النحو التالي:
    ```
    postgresql://postgres.abcdefgh:[YOUR-PASSWORD]@aws-0-eu-west-1.pooler.supabase.com:5432/postgres
    ```
-4. قطّعه هكي:
+4. وزّع أجزاءه على المتغيرات كما يلي:
 
-| الجزء من الرابط | المتغير في `.env` | المثال |
+| الجزء من الرابط | المتغير في `.env` | مثال |
 |---|---|---|
-| بعد `@` وقبل `:5432` | `DB_HOST` | `aws-0-eu-west-1.pooler.supabase.com` |
-| الرقم بعد `:` | `DB_PORT` | `5432` |
-| آخر كلمة | `DB_DATABASE` | `postgres` |
-| بعد `//` وقبل `:` | `DB_USERNAME` | `postgres.abcdefgh` |
-| الباسوورد اللي حفظته | `DB_PASSWORD` | |
+| ما بعد `@` وقبل `:5432` | `DB_HOST` | `aws-0-eu-west-1.pooler.supabase.com` |
+| الرقم بعد النقطتين | `DB_PORT` | `5432` |
+| الكلمة الأخيرة | `DB_DATABASE` | `postgres` |
+| ما بعد `//` وقبل `:` | `DB_USERNAME` | `postgres.abcdefgh` |
+| كلمة المرور التي حفظتها | `DB_PASSWORD` | |
 
-> ⚠️ **ما تستعملش Transaction pooler** (المنفذ `6543`). Laravel يستعمل prepared statements، والـTransaction pooler ما يدعمهاش، فتطلعلك أخطاء غريبة.
+> ⚠️ **لا تستخدم Transaction pooler** (المنفذ `6543`)؛ فـLaravel يعتمد على الاستعلامات المُعدّة مسبقاً (Prepared Statements) التي لا يدعمها هذا النوع، مما يسبب أخطاء غير متوقعة.
 
 ### 3.3 تخزين الملفات (Storage)
 
 1. من القائمة الجانبية: **Storage** ← **New bucket**.
-2. الاسم: `documents`، وخليه **Private** (ما تفعلش Public).
+2. الاسم: `documents`، واتركه **خاصاً** (Private)، ولا تفعّل خيار Public.
 3. **Storage** ← **Settings** ← **S3 Connection**:
-   - انسخ الـ**Endpoint** ← `SUPABASE_S3_ENDPOINT`
-   - انسخ الـ**Region** ← `SUPABASE_S3_REGION`
-4. في نفس الصفحة: **New access key**:
-   - الـ**Access key ID** ← `SUPABASE_S3_KEY`
-   - الـ**Secret access key** ← `SUPABASE_S3_SECRET` (يطلع مرة وحدة بس، انسخه توا)
+   - انسخ قيمة **Endpoint** إلى `SUPABASE_S3_ENDPOINT`
+   - انسخ قيمة **Region** إلى `SUPABASE_S3_REGION`
+4. من الصفحة نفسها اختر **New access key**:
+   - **Access key ID** ← `SUPABASE_S3_KEY`
+   - **Secret access key** ← `SUPABASE_S3_SECRET` (يظهر مرة واحدة فقط، فانسخه فوراً)
 
-> لو خليت متغيرات `SUPABASE_S3_*` فاضية، التطبيق يخزن الملفات على جهازك في `storage/app/private`. ينفع للتجربة، لكن موش للنشر.
+> إذا تُركت متغيرات `SUPABASE_S3_*` فارغة، يخزّن التطبيق الملفات على جهازك في المجلد `storage/app/private`. وهذا مناسب للتجربة، لا للنشر.
 
 ---
 
 ## 4. مفتاح Gemini
 
-1. ادخل [Google AI Studio](https://aistudio.google.com) بحساب Google.
-2. اضغط **Get API key** ← **Create API key**.
-3. انسخه في `GEMINI_API_KEY`.
+1. سجّل الدخول إلى [Google AI Studio](https://aistudio.google.com) بحساب Google.
+2. اختر **Get API key** ثم **Create API key**.
+3. انسخ المفتاح إلى `GEMINI_API_KEY`.
 
-الخطة المجانية فيها حد لعدد الطلبات في الدقيقة واليوم. لو تعديته، التطبيق يعرض رسالة خطأ واضحة وتقدر تعاود بعد شوية.
+للخطة المجانية حدٌّ لعدد الطلبات في الدقيقة واليوم. وعند تجاوزه يعرض التطبيق رسالة خطأ واضحة، ويمكنك المحاولة مجدداً بعد قليل.
 
 ---
 
 ## 5. مفتاح Voyage AI
 
-Voyage هو اللي يحول النص لمتجهات (Embeddings) باش نقدروا نبحثوا بالمعنى.
+خدمة Voyage هي التي تحوّل النصوص إلى متجهات (Embeddings) لتمكين البحث بالمعنى.
 
-1. سجّل في [Voyage AI](https://www.voyageai.com).
+1. أنشئ حساباً في [Voyage AI](https://www.voyageai.com).
 2. من لوحة التحكم: **API Keys** ← **Create new secret key**.
-3. انسخه في `VOYAGE_API_KEY`.
+3. انسخ المفتاح إلى `VOYAGE_API_KEY`.
 
 ---
 
 ## 6. ملف الإعدادات .env
 
-انسخ القالب:
+انسخ القالب وولّد مفتاح التطبيق:
 
 ```bash
 cp .env.example .env
 php artisan key:generate
 ```
 
-> على Windows في PowerShell، بدل `cp` استعمل: `Copy-Item .env.example .env`
+> على Windows في PowerShell استخدم بدلاً من `cp` الأمر: `Copy-Item .env.example .env`
 
-افتح `.env` وعبّي القيم هذي. القالب `.env.example` فيه شرح فوق كل قسم زادة.
+افتح الملف `.env` واملأ القيم التالية، علماً بأن القالب `.env.example` يتضمن شرحاً أعلى كل قسم.
 
 ### المتغيرات الأساسية
 
-| المتغير | القيمة | من وين |
+| المتغير | القيمة | المصدر |
 |---|---|---|
 | `APP_NAME` | `AISmartPlan` | |
 | `APP_URL` | `http://localhost:8000` | |
@@ -162,116 +162,116 @@ php artisan key:generate
 | `SUPABASE_S3_BUCKET` | `documents` | |
 | `AI_PROVIDER` | `gemini` | |
 | `GEMINI_API_KEY` | | [القسم 4](#4-مفتاح-gemini) |
-| `GEMINI_CHAT_MODEL`، `GEMINI_SUMMARY_MODEL`، `GEMINI_QUIZ_MODEL` | اسم موديل Gemini لكل مهمة | أسماء الموديلات المتاحة في AI Studio |
+| `GEMINI_CHAT_MODEL`، `GEMINI_SUMMARY_MODEL`، `GEMINI_QUIZ_MODEL` | اسم نموذج Gemini لكل مهمة | أسماء النماذج المتاحة في AI Studio |
 | `VOYAGE_API_KEY` | | [القسم 5](#5-مفتاح-voyage-ai) |
-| `VOYAGE_EMBEDDING_MODEL` | `voyage-3.5` | ⚠️ ما تبدلهوش بعد ما ترفع ملفات (شوف الملاحظة تحت) |
+| `VOYAGE_EMBEDDING_MODEL` | `voyage-3.5` | ⚠️ لا تغيّره بعد رفع الملفات (انظر الملاحظة أدناه) |
 
 ### الحدود (اختياري)
 
-| المتغير | الافتراضي | المعنى |
+| المتغير | القيمة الافتراضية | المعنى |
 |---|---|---|
-| `DAILY_MESSAGE_LIMIT` | `50` | رسائل الدردشة لكل طالب في اليوم |
-| `DAILY_QUIZ_LIMIT` | `5` | الامتحانات لكل طالب في اليوم |
-| `DAILY_SUMMARY_LIMIT` | `5` | الملخصات لكل طالب في اليوم |
-| `MAX_DOCUMENTS_PER_USER` | `30` | أقصى عدد ملفات لكل طالب |
+| `DAILY_MESSAGE_LIMIT` | `50` | عدد رسائل المحادثة لكل طالب يومياً |
+| `DAILY_QUIZ_LIMIT` | `5` | عدد الاختبارات لكل طالب يومياً |
+| `DAILY_SUMMARY_LIMIT` | `5` | عدد الملخصات لكل طالب يومياً |
+| `MAX_DOCUMENTS_PER_USER` | `30` | الحد الأقصى لعدد ملفات الطالب |
 
-وحدود الملف الواحد ثابتة في [config/ai.php](../config/ai.php): **20 MB** و**300 صفحة**.
+أما حدود الملف الواحد فمحددة في [config/ai.php](../config/ai.php): **20 ميغابايت** و**300 صفحة**.
 
-> ⚠️ **على موديل الـEmbeddings:** كل موديل يطلع متجهات مختلفة، والعمود في القاعدة حجمه ثابت (`vector(1024)`). لو بدلت `VOYAGE_EMBEDDING_MODEL` بعد ما رفعت ملفات، البحث يطلع نتايج غلط، ولازم تعاود معالجة كل الملفات.
+> ⚠️ **بخصوص نموذج المتجهات:** يُنتج كل نموذج متجهات مختلفة، وحجم العمود في قاعدة البيانات ثابت (`vector(1024)`). فإذا غيّرت `VOYAGE_EMBEDDING_MODEL` بعد رفع الملفات، ستكون نتائج البحث غير دقيقة، ويلزم إعادة معالجة جميع الملفات.
 
-> 🔒 **ما ترفعش `.env` على GitHub ولا تنشر محتواه.** هو مستبعد في `.gitignore` من قبل.
+> 🔒 **لا ترفع ملف `.env` إلى GitHub ولا تنشر محتواه**، وهو مستبعد مسبقاً في `.gitignore`.
 
 ---
 
 ## 7. التثبيت والتشغيل (Install & Run)
 
-### 7.1 أول مرة بس
+### 7.1 في المرة الأولى فقط
 
 ```bash
-composer install                          # مكتبات PHP
-npm install                               # مكتبات الواجهة
-php artisan migrate                       # ينشئ الجداول ويفعّل pgvector
+composer install                          # حزم PHP
+npm install                               # حزم الواجهة الأمامية
+php artisan migrate                       # إنشاء الجداول وتفعيل pgvector
 php artisan db:seed --class=DemoSeeder    # اختياري: حسابات وبيانات تجريبية
 ```
 
-### 7.2 كل مرة تبي تشغّل
+### 7.2 في كل مرة تريد التشغيل
 
 ```bash
 composer run dev
 ```
 
-الأمر هذا يشغّل **4 حاجات مع بعض** في نفس النافذة:
+يشغّل هذا الأمر **أربع عمليات معاً** في نافذة واحدة:
 
-| الاسم | الأمر | شن يدير |
+| الاسم | الأمر | الوظيفة |
 |---|---|---|
-| `server` | `php artisan serve` | سيرفر التطبيق على <http://localhost:8000> |
-| `queue` | `php artisan queue:listen` | **العامل اللي يعالج الملفات في الخلفية** |
-| `logs` | `php artisan pail` | يعرض السجلات والأخطاء مباشرة |
-| `vite` | `npm run dev` | يجهز الواجهة ويحدّثها أول ما تعدّل الكود |
+| `server` | `php artisan serve` | خادم التطبيق على <http://localhost:8000> |
+| `queue` | `php artisan queue:listen` | **معالج المهام الذي يعالج الملفات في الخلفية** |
+| `logs` | `php artisan pail` | عرض السجلات والأخطاء مباشرة |
+| `vite` | `npm run dev` | بناء الواجهة وتحديثها فور تعديل الكود |
 
-> **مهم:** لو شغّلت السيرفر بروحه (`php artisan serve`) بدون الـ`queue`، الملفات اللي ترفعها تقعد على "في الانتظار" للأبد، لأن ما فيش حد يعالجها.
+> **مهم:** إذا شغّلت الخادم وحده (`php artisan serve`) دون معالج المهام (`queue`)، ستبقى الملفات المرفوعة في حالة "قيد الانتظار" إلى أجل غير مسمى، لعدم وجود من يعالجها.
 
-**لو تبي تشغلهم كل واحد في نافذة** (أسهل في تتبع الأخطاء):
+**لتشغيل كل عملية في نافذة مستقلة** (أسهل في تتبع الأخطاء):
 
 ```bash
-php artisan serve        # نافذة 1
-php artisan queue:work   # نافذة 2
-npm run dev              # نافذة 3
+php artisan serve        # النافذة 1
+php artisan queue:work   # النافذة 2
+npm run dev              # النافذة 3
 ```
 
 ---
 
-## 8. تأكد إن كل شي يخدم (Checklist)
+## 8. التحقق من عمل التطبيق (Checklist)
 
-- [ ] افتح <http://localhost:8000> وادخل بالحساب التجريبي `demo@aismartplan.test` / `password`.
-- [ ] اصنع مقرر جديد وارفع ملف PDF فيه نص (موش صور ممسوحة).
-- [ ] تابع حالة الملف: **في الانتظار** ← **قيد المعالجة** ← **جاهز**.
-- [ ] ابدأ محادثة واسأل سؤال من الملف: الإجابة لازم تطلع كلمة كلمة ومعاها أرقام صفحات.
-- [ ] اضغط على رقم صفحة: لازم يفتح الملف عليها.
-- [ ] اسأل على حاجة موش في الملف: لازم يقول إنها موش موجودة.
-- [ ] ولّد ملخص وامتحان وحلّه.
-- [ ] ادخل بحساب الأدمن `admin@aismartplan.test` وشوف لوحة الإدارة.
+- [ ] افتح <http://localhost:8000> وسجّل الدخول بالحساب التجريبي `demo@aismartplan.test` / `password`.
+- [ ] أنشئ مقرراً جديداً وارفع ملف PDF يحتوي على نص (لا صوراً ممسوحة ضوئياً).
+- [ ] تابع حالة الملف: **قيد الانتظار** ← **قيد المعالجة** ← **جاهز**.
+- [ ] ابدأ محادثة واطرح سؤالاً من الملف: يجب أن تظهر الإجابة تدريجياً مع أرقام الصفحات.
+- [ ] انقر على رقم صفحة: يجب أن يُفتح الملف عليها.
+- [ ] اسأل عن معلومة غير موجودة في الملف: يجب أن يصرّح التطبيق بعدم وجودها.
+- [ ] ولّد ملخصاً واختباراً، ثم أجب عن الاختبار.
+- [ ] سجّل الدخول بحساب المشرف `admin@aismartplan.test` واستعرض لوحة الإدارة.
 
-### التسجيل بحساب جديد
+### إنشاء حساب جديد
 
-التطبيق يطلب تأكيد البريد قبل ما تقدر ترفع ملفات. محلياً `MAIL_MAILER=log`، يعني الإيميل **ما يتبعتش**، بل يتكتب في ملف السجل:
+يشترط التطبيق تأكيد البريد الإلكتروني قبل رفع الملفات. ومحلياً تكون قيمة `MAIL_MAILER=log`، أي أن الرسالة **لا تُرسل فعلياً**، بل تُكتب في ملف السجل:
 
 ```
 storage/logs/laravel.log
 ```
 
-افتحه، دوّر على رابط `verify-email`، وانسخه في المتصفح.
+افتح الملف، وابحث عن رابط `verify-email`، ثم انسخه إلى المتصفح.
 
 ---
 
-## 9. حل المشاكل الشائعة (Troubleshooting)
+## 9. حل المشكلات الشائعة (Troubleshooting)
 
 | المشكلة | السبب | الحل |
 |---|---|---|
-| `could not find driver` | إضافة `pdo_pgsql` موش مفعلة | [فعّلها في php.ini](#إضافات-php-المطلوبة-extensions) |
-| `prepared statement "pdo_stmt_..." already exists` | تستعمل Transaction pooler (منفذ `6543`) | استعمل **Session pooler** (منفذ `5432`) |
-| `type "vector" does not exist` | pgvector موش مفعّل | شغّل `php artisan migrate` (أول migration تفعله)، أو من Supabase: **Database** ← **Extensions** ← `vector` |
-| الملف يقعد على "في الانتظار" | عامل الطابور موش شغال | شغّل `composer run dev` أو `php artisan queue:work` |
-| الملف يفشل: "الملف ممسوح ضوئياً" | الـPDF صور بدون نص | جرب ملف فيه نص تقدر تحدده وتنسخه |
-| الملف يفشل بخطأ Voyage | المفتاح غلط أو خلص الرصيد المجاني | تأكد من `VOYAGE_API_KEY` ورصيدك، وبعدين أعد المعالجة من لوحة الأدمن |
-| "مفتاح Google Gemini غير مضبوط" | `GEMINI_API_KEY` فاضي | عبّيه، وبعدين `php artisan config:clear` |
-| الدردشة ترجع خطأ بعد شوية استعمال (HTTP 429) | تعديت حد Gemini المجاني | استنى دقيقة وعاود، أو قلل الاستعمال |
-| `Unable to locate file in Vite manifest` | الواجهة موش مبنية | شغّل `npm run dev` (أو `npm run build`) |
-| نافذة `logs` تطلع خطأ `pcntl` على Windows | أداة `pail` تحتاج إضافة ما تخدمش على Windows | تجاهلها، الباقي يخدم عادي. والأخطاء تلقاها في `storage/logs/laravel.log` |
-| غيرت `.env` وما تغيرش شي | الإعدادات محفوظة في الكاش | `php artisan config:clear` |
-| خطأ في رفع الملف لـStorage | مفاتيح S3 غلط أو الـbucket ناقص | تأكد من قيم `SUPABASE_S3_*` وإن الـbucket اسمه `documents` |
-| القاعدة ما تجاوبش فجأة | Supabase يوقف المشاريع المجانية بعد أسبوع بدون استعمال | من لوحة Supabase اضغط **Restore project** |
+| `could not find driver` | الإضافة `pdo_pgsql` غير مفعّلة | [فعّلها في php.ini](#إضافات-php-المطلوبة-extensions) |
+| `prepared statement "pdo_stmt_..." already exists` | استخدام Transaction pooler (المنفذ `6543`) | استخدم **Session pooler** (المنفذ `5432`) |
+| `type "vector" does not exist` | إضافة pgvector غير مفعّلة | نفّذ `php artisan migrate` (أول ملف ترحيل يفعّلها)، أو من Supabase: **Database** ← **Extensions** ← `vector` |
+| يبقى الملف في حالة "قيد الانتظار" | معالج المهام لا يعمل | نفّذ `composer run dev` أو `php artisan queue:work` |
+| يفشل الملف برسالة "الملف ممسوح ضوئياً" | ملف PDF مكوّن من صور بلا نص | استخدم ملفاً يمكن تحديد نصه ونسخه |
+| يفشل الملف بخطأ من Voyage | مفتاح غير صحيح أو نفاد الرصيد المجاني | تحقق من `VOYAGE_API_KEY` ومن رصيدك، ثم أعد المعالجة من لوحة المشرف |
+| "مفتاح Google Gemini غير مضبوط" | المتغير `GEMINI_API_KEY` فارغ | املأه، ثم نفّذ `php artisan config:clear` |
+| تُرجع المحادثة خطأً بعد فترة من الاستخدام (HTTP 429) | تجاوز حدود الخطة المجانية في Gemini | انتظر دقيقة ثم أعد المحاولة، أو قلّل الاستخدام |
+| `Unable to locate file in Vite manifest` | الواجهة الأمامية غير مبنية | نفّذ `npm run dev` (أو `npm run build`) |
+| تظهر في نافذة `logs` رسالة خطأ عن `pcntl` على Windows | أداة `pail` تتطلب إضافة غير متاحة على Windows | تجاهلها، فبقية العمليات تعمل طبيعياً، والأخطاء متاحة في `storage/logs/laravel.log` |
+| عدّلت ملف `.env` ولم يتغير شيء | الإعدادات محفوظة في الذاكرة المؤقتة | نفّذ `php artisan config:clear` |
+| خطأ عند رفع الملف إلى التخزين | مفاتيح S3 غير صحيحة أو الحاوية غير موجودة | تحقق من قيم `SUPABASE_S3_*` ومن أن اسم الحاوية `documents` |
+| توقفت قاعدة البيانات عن الاستجابة فجأة | توقف Supabase المشاريع المجانية بعد أسبوع من عدم الاستخدام | من لوحة Supabase اختر **Restore project** |
 
-لو المشكلة موش هني: شوف آخر الأخطاء في `storage/logs/laravel.log` أو في نافذة `logs` متاع `composer run dev`.
+إذا لم تجد مشكلتك هنا، فراجع أحدث الأخطاء في `storage/logs/laravel.log` أو في نافذة `logs` الخاصة بالأمر `composer run dev`.
 
 ---
 
-## 10. قبل النشر أونلاين (Production)
+## 10. قبل النشر على الإنترنت (Production)
 
-- [ ] `APP_ENV=production` و`APP_DEBUG=false` (باش ما تبانش تفاصيل الأخطاء للناس).
-- [ ] `APP_URL` = رابط الموقع الحقيقي.
-- [ ] جهّز إرسال إيميلات حقيقي (`MAIL_MAILER` و`MAIL_*`) باش يوصل رابط تأكيد البريد.
-- [ ] ابني الواجهة: `npm run build`.
-- [ ] خزّن الإعدادات: `php artisan config:cache && php artisan route:cache`.
-- [ ] شغّل عامل الطابور بشكل دايم (مثلاً بـSupervisor على VPS)، باش يرجع يخدم بروحه لو وقف.
-- [ ] استعمل مفاتيح جديدة لـStorage وGemini وVoyage، موش نفس مفاتيح التطوير.
+- [ ] اضبط `APP_ENV=production` و`APP_DEBUG=false` حتى لا تظهر تفاصيل الأخطاء للمستخدمين.
+- [ ] اضبط `APP_URL` على رابط الموقع الفعلي.
+- [ ] هيّئ خدمة بريد حقيقية (`MAIL_MAILER` و`MAIL_*`) ليصل رابط تأكيد البريد.
+- [ ] ابنِ الواجهة الأمامية: `npm run build`.
+- [ ] خزّن الإعدادات مؤقتاً: `php artisan config:cache && php artisan route:cache`.
+- [ ] شغّل معالج المهام بصورة دائمة (مثلاً باستخدام Supervisor على خادم VPS) ليُعاد تشغيله تلقائياً عند توقفه.
+- [ ] استخدم مفاتيح جديدة لخدمات التخزين وGemini وVoyage، تختلف عن مفاتيح التطوير.

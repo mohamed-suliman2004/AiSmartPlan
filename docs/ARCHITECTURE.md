@@ -1,15 +1,15 @@
 # 🏛️ البنية المعمارية (Architecture)
 
-الملف هذا يشرح كيف التطبيق مبني من جوا: الأجزاء وكيف تتكلم مع بعض، شن يصير لما يترفع ملف ولما الطالب يسأل، جداول قاعدة البيانات، وليش اخترنا كل تقنية.
+يشرح هذا الملف البنية الداخلية للتطبيق: مكوناته وكيفية تواصلها، وما يحدث عند رفع ملف وعند طرح سؤال، وجداول قاعدة البيانات، ومسوّغات اختيار كل تقنية.
 
 > **English:** How the app is built: components, the PDF ingestion and question-answering (RAG) flows, the database schema, routes, AI provider abstraction, and design decisions with their trade-offs.
 
-**المحتوى:**
+**المحتويات:**
 
-1. [الصورة الكاملة](#1-الصورة-الكاملة-overview)
-2. [معالجة الملف](#2-معالجة-الملف-ingestion)
-3. [الإجابة على سؤال (RAG)](#3-الإجابة-على-سؤال-rag)
-4. [الملخصات والامتحانات](#4-الملخصات-والامتحانات)
+1. [الصورة العامة](#1-الصورة-العامة-overview)
+2. [معالجة الملفات](#2-معالجة-الملفات-ingestion)
+3. [الإجابة عن الأسئلة (RAG)](#3-الإجابة-عن-الأسئلة-rag)
+4. [الملخصات والاختبارات](#4-الملخصات-والاختبارات)
 5. [قاعدة البيانات](#5-قاعدة-البيانات-database)
 6. [المسارات](#6-المسارات-routes)
 7. [طبقة الذكاء الاصطناعي](#7-طبقة-الذكاء-الاصطناعي-llmclient)
@@ -19,7 +19,7 @@
 
 ---
 
-## 1. الصورة الكاملة (Overview)
+## 1. الصورة العامة (Overview)
 
 ```mermaid
 flowchart TB
@@ -33,26 +33,26 @@ flowchart TB
 
     L --> PG[("Supabase Postgres<br/>الجداول + pgvector")]
     L --> ST[("Supabase Storage<br/>ملفات PDF (خاصة)")]
-    L --> G["Google Gemini<br/>دردشة · ملخص · امتحان"]
+    L --> G["Google Gemini<br/>محادثة · ملخص · اختبار"]
     L --> V["Voyage AI<br/>Embeddings"]
 ```
 
-| الجزء | دوره |
+| المكوّن | دوره |
 |---|---|
-| **المتصفح** | واجهة React. ما يكلم إلا Laravel، وما عندهش أي مفتاح. |
-| **Controllers** | يستقبلوا الطلبات، يتحققوا من الصلاحية (Policies)، ويرجعوا صفحة Inertia أو Stream. |
-| **Services** | كل المنطق الحقيقي: قراءة PDF، التقطيع، البحث، بناء الرسالة، الاتصال بالذكاء الاصطناعي. |
-| **Queue Jobs** | الشغل الثقيل في الخلفية، باش المستخدم ما يستناش. |
-| **Supabase Postgres** | الجداول، والمتجهات في عمود `vector` مع pgvector. |
-| **Supabase Storage** | ملفات PDF الأصلية في bucket خاص. |
-| **Gemini** | يكتب الإجابات والملخصات والامتحانات. |
-| **Voyage AI** | يحول النص لمتجهات (أرقام تمثل المعنى). |
+| **المتصفح** | واجهة React، لا تتواصل إلا مع Laravel، ولا تحمل أي مفتاح سري. |
+| **المتحكمات (Controllers)** | تستقبل الطلبات، وتتحقق من الصلاحيات عبر السياسات (Policies)، وتُرجع صفحة Inertia أو بثاً مباشراً (Stream). |
+| **الخدمات (Services)** | تحتوي المنطق الفعلي: قراءة ملفات PDF، والتقسيم، والبحث، وبناء الرسالة، والاتصال بالذكاء الاصطناعي. |
+| **المهام الخلفية (Queue Jobs)** | تنفّذ الأعمال الثقيلة في الخلفية دون أن يضطر المستخدم إلى الانتظار. |
+| **Supabase Postgres** | تخزّن الجداول، والمتجهات في عمود من نوع `vector` عبر إضافة pgvector. |
+| **Supabase Storage** | تحفظ ملفات PDF الأصلية في حاوية خاصة. |
+| **Gemini** | يكتب الإجابات والملخصات والاختبارات. |
+| **Voyage AI** | يحوّل النصوص إلى متجهات (قوائم أرقام تمثّل المعنى). |
 
 ---
 
-## 2. معالجة الملف (Ingestion)
+## 2. معالجة الملفات (Ingestion)
 
-لما الطالب يرفع ملف، الرد يرجعله فوراً، والمعالجة تصير في الخلفية.
+عند رفع الطالب ملفاً، يتلقى الرد فوراً، وتجري المعالجة في الخلفية.
 
 ```mermaid
 sequenceDiagram
@@ -63,47 +63,47 @@ sequenceDiagram
     participant V as Voyage AI
     participant DB as Postgres
 
-    T->>C: رفع PDF
-    C->>C: تحقق (PDF، أقل من 20 MB، عدد الملفات)
+    T->>C: رفع ملف PDF
+    C->>C: التحقق (PDF، أقل من 20 MB، عدد الملفات)
     C->>S: حفظ الملف
     C->>DB: document (status = pending)
     C->>J: dispatch
-    C-->>T: رد فوري ("في الانتظار")
-    J->>S: تحميل الملف
+    C-->>T: رد فوري ("قيد الانتظار")
+    J->>S: تنزيل الملف
     J->>J: PdfTextExtractor: نص كل صفحة
-    J->>J: TextChunker: أجزاء ~800 توكن
-    J->>V: الأجزاء (دفعات 128)
-    V-->>J: متجه 1024 رقم لكل جزء
+    J->>J: TextChunker: أجزاء بنحو 800 وحدة نصية
+    J->>V: الأجزاء (دفعات من 128)
+    V-->>J: متجه من 1024 رقماً لكل جزء
     J->>DB: document_chunks + status = ready
-    T->>C: polling على الحالة
+    T->>C: استعلام دوري عن الحالة
     C-->>T: "جاهز"
 ```
 
 **التفاصيل:**
 
-| الخطوة | الكلاس | ملاحظات |
+| الخطوة | الصنف (Class) | ملاحظات |
 |---|---|---|
-| استخراج النص | [PdfTextExtractor](../app/Services/Pdf/PdfTextExtractor.php) | `smalot/pdfparser`، صفحة صفحة باش نعرفوا رقم الصفحة لكل جزء |
-| التقطيع | [TextChunker](../app/Services/Rag/TextChunker.php) | حوالي 800 توكن مع تداخل 100 توكن، باش الفكرة اللي على حدود جزأين ما تضيعش |
+| استخراج النص | [PdfTextExtractor](../app/Services/Pdf/PdfTextExtractor.php) | باستخدام `smalot/pdfparser`، صفحةً صفحة لمعرفة رقم الصفحة لكل جزء |
+| التقسيم | [TextChunker](../app/Services/Rag/TextChunker.php) | نحو 800 وحدة نصية مع تداخل قدره 100، كي لا تضيع الفكرة الواقعة على حدود جزأين |
 | المتجهات | [VoyageClient](../app/Services/Ai/VoyageClient.php) | `input_type = document` للأجزاء، و`query` للأسئلة |
-| التنسيق كامل | [ProcessDocumentJob](../app/Jobs/ProcessDocumentJob.php) | يحدّث `progress` من 10 لين 100 |
+| تنسيق العملية كاملة | [ProcessDocumentJob](../app/Jobs/ProcessDocumentJob.php) | يحدّث نسبة التقدم `progress` من 10 إلى 100 |
 
 **حالات الملف (`documents.status`):**
 
 ```mermaid
 stateDiagram-v2
-    [*] --> pending: رفع
-    pending --> processing: الـJob بدا
-    processing --> ready: نجحت المعالجة
-    processing --> failed: ممسوح ضوئياً، أو أكثر من 300 صفحة، أو فشل 3 مرات
-    failed --> pending: الأدمن ضغط "إعادة المعالجة"
+    [*] --> pending: الرفع
+    pending --> processing: بدء المهمة
+    processing --> ready: نجاح المعالجة
+    processing --> failed: ممسوح ضوئياً، أو يتجاوز 300 صفحة، أو فشل 3 مرات
+    failed --> pending: إعادة المعالجة من المشرف
 ```
 
-لو خدمة خارجية فشلت، الـJob يعاود **3 مرات** بعد 10 ثم 30 ثم 60 ثانية. أما الملف الممسوح ضوئياً أو الطويل جداً فيفشل **نهائياً** من أول مرة، لأن إعادة المحاولة ما تغيرش شي.
+إذا فشلت خدمة خارجية، تُعاد المهمة **3 مرات** بعد 10 ثم 30 ثم 60 ثانية. أما الملف الممسوح ضوئياً أو الطويل جداً فيُرفض **نهائياً** من المحاولة الأولى، إذ لن تغيّر إعادة المحاولة شيئاً.
 
 ---
 
-## 3. الإجابة على سؤال (RAG)
+## 3. الإجابة عن الأسئلة (RAG)
 
 ```mermaid
 sequenceDiagram
@@ -117,28 +117,28 @@ sequenceDiagram
     participant G as LlmClient (Gemini)
 
     T->>M: سؤال
-    M->>U: باقي رسائل اليوم؟
+    M->>U: هل تبقّى رصيد من رسائل اليوم؟
     M->>R: retrieve(السؤال، ملفات المحادثة)
     R->>V: متجه السؤال
     R->>DB: أقرب 6 أجزاء (cosine)
     DB-->>R: الأجزاء + أرقام الصفحات
     M->>P: التعليمات + الأجزاء + آخر 10 رسائل + السؤال
     M->>G: streamMessage
-    loop كل قطعة من الإجابة
+    loop كل مقطع من الإجابة
         G-->>M: نص
         M-->>T: event: delta
     end
-    M->>DB: حفظ الرسالة والمراجع والتوكنات
+    M->>DB: حفظ الرسالة والمراجع وعدد الوحدات النصية
     M-->>T: event: done (المراجع، الرسائل المتبقية)
 ```
 
-| الحرف | الخطوة | فين في الكود |
+| الحرف | الخطوة | موضعها في الكود |
 |---|---|---|
-| **R** (Retrieval) | نلقوا أقرب 6 أجزاء للسؤال من ملفات المحادثة بس | [Retriever](../app/Services/Rag/Retriever.php) |
-| **A** (Augmented) | نحطوا الأجزاء مع أرقام صفحاتها في الرسالة | [PromptBuilder](../app/Services/Rag/PromptBuilder.php) |
-| **G** (Generation) | Gemini يكتب الإجابة منهم بس | [GeminiClient](../app/Services/Ai/GeminiClient.php) |
+| **R** (Retrieval: الاسترجاع) | إيجاد أقرب 6 أجزاء إلى السؤال، من ملفات المحادثة فقط | [Retriever](../app/Services/Rag/Retriever.php) |
+| **A** (Augmented: التعزيز) | إدراج الأجزاء مع أرقام صفحاتها في الرسالة | [PromptBuilder](../app/Services/Rag/PromptBuilder.php) |
+| **G** (Generation: التوليد) | يكتب Gemini الإجابة اعتماداً عليها وحدها | [GeminiClient](../app/Services/Ai/GeminiClient.php) |
 
-**استعلام البحث** (في `Retriever`):
+**استعلام البحث** (في الصنف `Retriever`):
 
 ```sql
 SELECT dc.id, dc.document_id, d.title, dc.page_number, dc.content,
@@ -151,33 +151,33 @@ ORDER BY dc.embedding <=> :query_vector
 LIMIT 6;
 ```
 
-`<=>` هي **المسافة بين المتجهين** (cosine distance): كل ما كانت أصغر، المعنى أقرب. وفهرس **HNSW** يخلي البحث سريع حتى مع آلاف الأجزاء.
+يمثّل المعامل `<=>` **المسافة الزاوية بين متجهين** (Cosine Distance): فكلما صغرت كان المعنى أقرب. ويجعل فهرس **HNSW** البحث سريعاً حتى مع آلاف الأجزاء.
 
-**الـStreaming (SSE):** الرد نوعه `text/event-stream`، وفيه 3 أنواع أحداث:
+**البث المباشر (SSE):** نوع الاستجابة `text/event-stream`، وتتضمن ثلاثة أنواع من الأحداث:
 
-| الحدث | يحمل | الواجهة تدير |
+| الحدث | محتواه | ما تفعله الواجهة |
 |---|---|---|
-| `delta` | قطعة من النص | تزيدها على الإجابة اللي تنكتب |
-| `done` | الرسالة كاملة، المراجع، العنوان، الرسائل المتبقية | تعرض شارات الصفحات وتحدّث العداد |
+| `delta` | مقطع من النص | تضيفه إلى الإجابة الجاري عرضها |
+| `done` | الرسالة كاملة، والمراجع، والعنوان، والرسائل المتبقية | تعرض شارات الصفحات وتحدّث العدّاد |
 | `error` | رسالة خطأ | تعرض الخطأ وزر "إعادة المحاولة" |
 
-الواجهة تستقبلهم في [use-chat-stream.ts](../resources/js/hooks/use-chat-stream.ts).
+وتستقبل الواجهة هذه الأحداث في [use-chat-stream.ts](../resources/js/hooks/use-chat-stream.ts).
 
 ---
 
-## 4. الملخصات والامتحانات
+## 4. الملخصات والاختبارات
 
-| | الملخص | الامتحان |
+| | الملخص | الاختبار |
 |---|---|---|
-| **الكلاس** | [SummaryGenerator](../app/Services/Ai/SummaryGenerator.php) | [QuizGenerator](../app/Services/Ai/QuizGenerator.php) |
-| **الموديل** | `GEMINI_SUMMARY_MODEL` | `GEMINI_QUIZ_MODEL` |
-| **الناتج** | Markdown | JSON بشكل محدد |
-| **إعادة الاستعمال** | يتحفظ، وما يتولدش من جديد إلا بطلب صريح (`force`) | كل امتحان جديد يتولد من جديد |
-| **لو الرد غلط** | | لو الـJSON ما يتقراش، يعاود الطلب مرة وحدة |
+| **الصنف** | [SummaryGenerator](../app/Services/Ai/SummaryGenerator.php) | [QuizGenerator](../app/Services/Ai/QuizGenerator.php) |
+| **النموذج** | `GEMINI_SUMMARY_MODEL` | `GEMINI_QUIZ_MODEL` |
+| **المخرجات** | Markdown | JSON بصيغة محددة |
+| **إعادة الاستخدام** | يُحفظ، ولا يُولَّد من جديد إلا بطلب صريح (`force`) | يُولَّد كل اختبار جديد من البداية |
+| **عند ورود رد غير صالح** | | إذا تعذّرت قراءة JSON، يُعاد الطلب مرة واحدة |
 
-**أنواع الأسئلة:** `mcq` (4 اختيارات)، `true_false`، `essay` (مقالي)، أو `mixed`. المقالي يصححه الذكاء الاصطناعي بمقارنة إجابة الطالب بالإجابة النموذجية، في [QuizAttemptController](../app/Http/Controllers/QuizAttemptController.php).
+**أنواع الأسئلة:** اختيار من متعدد `mcq` (أربعة خيارات)، وصواب وخطأ `true_false`، ومقالي `essay`، أو مزيج منها `mixed`. ويقيّم الذكاء الاصطناعي الإجابات المقالية بمقارنتها بالإجابة النموذجية، وذلك في [QuizAttemptController](../app/Http/Controllers/QuizAttemptController.php).
 
-وصفحة حل الامتحان **ما تبعتش** الإجابة الصحيحة ولا الشرح للمتصفح، باش ما حد يلقاهم من أدوات المطور.
+ولا تُرسل صفحة حل الاختبار الإجابة الصحيحة ولا الشرح إلى المتصفح، كي لا يمكن الاطلاع عليهما من أدوات المطوّر.
 
 ---
 
@@ -187,82 +187,82 @@ LIMIT 6;
 erDiagram
     users ||--o{ courses : "يملك"
     users ||--o{ documents : "يرفع"
-    courses ||--o{ documents : "فيه"
-    documents ||--o{ document_chunks : "يتقطع لـ"
-    documents ||--o{ summaries : "ليه"
-    courses ||--o{ conversations : "فيه"
+    courses ||--o{ documents : "يضم"
+    documents ||--o{ document_chunks : "يُقسَّم إلى"
+    documents ||--o{ summaries : "له"
+    courses ||--o{ conversations : "يضم"
     conversations }o--o{ documents : "تبحث في (conversation_document)"
-    conversations ||--o{ messages : "فيها"
-    documents ||--o{ quizzes : "منه"
-    quizzes ||--o{ quiz_questions : "فيه"
+    conversations ||--o{ messages : "تضم"
+    documents ||--o{ quizzes : "يُولَّد منه"
+    quizzes ||--o{ quiz_questions : "يضم"
     quizzes ||--o{ quiz_attempts : "محاولات"
     users ||--o{ ai_usage_logs : "استهلاك"
 ```
 
-| الجدول | شن يخزن | أهم الحقول |
+| الجدول | ما يخزّنه | أهم الحقول |
 |---|---|---|
-| `users` | المستخدمين | `role` (student / admin)، `is_active`، `daily_message_limit` |
+| `users` | المستخدمون | `role` (student / admin)، `is_active`، `daily_message_limit` |
 | `courses` | المقررات | `name`، `description`، `color` |
 | `documents` | ملفات PDF | `storage_path`، `page_count`، `status`، `progress`، `error_message` |
 | `document_chunks` | أجزاء الملفات | `page_number`، `content`، `token_count`، **`embedding vector(1024)`** |
 | `summaries` | الملخصات | `length` (short / detailed)، `content` |
 | `conversations` | المحادثات | `title` |
-| `conversation_document` | الملفات اللي تبحث فيها كل محادثة | `conversation_id`، `document_id` |
-| `messages` | رسائل الدردشة | `role` (user / assistant)، `content`، **`sources`** (JSON: الملف والصفحة)، التوكنات |
-| `quizzes` | الامتحانات | `difficulty`، `question_count` |
+| `conversation_document` | الملفات التي تبحث فيها كل محادثة | `conversation_id`، `document_id` |
+| `messages` | رسائل المحادثة | `role` (user / assistant)، `content`، **`sources`** (JSON: الملف والصفحة)، عدد الوحدات النصية |
+| `quizzes` | الاختبارات | `difficulty`، `question_count` |
 | `quiz_questions` | الأسئلة | `type`، `options` (JSON)، `correct_index`، `explanation`، `page_number` |
-| `quiz_attempts` | محاولات الحل | `answers` (JSON)، `score`، `total`، `submitted_at` (فاضي = مسودة) |
-| `ai_usage_logs` | كل استدعاء للذكاء الاصطناعي | `type` (chat / summary / quiz / embedding)، `model`، التوكنات، `cost_usd` |
+| `quiz_attempts` | محاولات الحل | `answers` (JSON)، `score`، `total`، `submitted_at` (القيمة الفارغة تعني مسودة) |
+| `ai_usage_logs` | كل استدعاء للذكاء الاصطناعي | `type` (chat / summary / quiz / embedding)، `model`، عدد الوحدات النصية، `cost_usd` |
 
 **ملاحظات:**
 
-- كل العلاقات `cascadeOnDelete`: لو انمسح ملف، تنمسح أجزاؤه وملخصاته وامتحاناته معاه.
-- أول migration تفعّل pgvector: `CREATE EXTENSION IF NOT EXISTS vector`.
-- فهرس `(user_id, created_at)` على `ai_usage_logs` باش حساب الحد اليومي يكون سريع.
-- في الاختبارات (SQLite) العمود `embedding` يتخزن كنص، والبحث يتحسب في PHP بدل pgvector.
+- جميع العلاقات من نوع `cascadeOnDelete`: فعند حذف ملف تُحذف معه أجزاؤه وملخصاته واختباراته.
+- يفعّل أول ملف ترحيل (Migration) إضافة pgvector: `CREATE EXTENSION IF NOT EXISTS vector`.
+- يوجد فهرس على `(user_id, created_at)` في الجدول `ai_usage_logs` لتسريع حساب الحد اليومي.
+- في بيئة الاختبارات (SQLite) يُخزَّن العمود `embedding` نصاً، ويُحسب التشابه في PHP بدلاً من pgvector.
 
 ---
 
 ## 6. المسارات (Routes)
 
-كلها في [routes/web.php](../routes/web.php)، وتحتاج تسجيل دخول وبريد مؤكد وحساب مفعّل.
+جميعها في [routes/web.php](../routes/web.php)، وتتطلب تسجيل الدخول وتأكيد البريد وحساباً مفعّلاً.
 
 ### الطالب
 
-| Method | المسار | شن يدير |
+| الطريقة | المسار | الوظيفة |
 |---|---|---|
 | GET | `/dashboard` | لوحة الطالب |
 | GET، POST، PUT، DELETE | `/courses` ... | إدارة المقررات |
 | POST | `/courses/{course}/documents` | رفع ملف |
 | GET | `/documents/{document}` | صفحة الملف (العارض والملخص) |
 | GET | `/documents/{document}/file` | الملف نفسه (بعد التحقق من الصلاحية) |
-| GET | `/documents/{document}/status` | حالة المعالجة (polling) |
-| PUT، DELETE | `/documents/{document}` | إعادة تسمية أو حذف |
+| GET | `/documents/{document}/status` | حالة المعالجة (استعلام دوري) |
+| PUT، DELETE | `/documents/{document}` | إعادة التسمية أو الحذف |
 | POST | `/documents/{document}/summaries` | توليد ملخص |
 | POST | `/courses/{course}/conversations` | محادثة جديدة |
-| GET، PUT، DELETE | `/conversations/{conversation}` | عرض أو تسمية أو حذف محادثة |
-| POST | `/conversations/{conversation}/messages` | **إرسال سؤال (يرجع SSE)** |
-| POST | `/documents/{document}/quizzes` | امتحان من ملف |
-| GET، POST | `/quizzes` | صفحة الامتحانات، وامتحان من مقرر كامل |
-| GET | `/quizzes/{quiz}` | حل الامتحان |
+| GET، PUT، DELETE | `/conversations/{conversation}` | عرض محادثة أو إعادة تسميتها أو حذفها |
+| POST | `/conversations/{conversation}/messages` | **إرسال سؤال (يُرجع بثاً SSE)** |
+| POST | `/documents/{document}/quizzes` | اختبار من ملف |
+| GET، POST | `/quizzes` | صفحة الاختبارات، واختبار من مقرر كامل |
+| GET | `/quizzes/{quiz}` | حل الاختبار |
 | POST | `/quizzes/{quiz}/attempts` | حفظ مسودة أو تسليم |
 | GET | `/attempts/{attempt}` | النتيجة |
 
-### الأدمن (بادئة `/admin`)
+### المشرف (البادئة `/admin`)
 
-| Method | المسار | شن يدير |
+| الطريقة | المسار | الوظيفة |
 |---|---|---|
-| GET | `/admin` | الإحصائيات والاستهلاك |
-| GET | `/admin/users` | المستخدمين |
-| PATCH | `/admin/users/{user}` | تفعيل، تعطيل، تعديل الحد |
-| GET | `/admin/documents/failed` | الملفات اللي فشلت |
+| GET | `/admin` | الإحصاءات والاستهلاك |
+| GET | `/admin/users` | المستخدمون |
+| PATCH | `/admin/users/{user}` | التفعيل أو الإيقاف أو تعديل الحد |
+| GET | `/admin/documents/failed` | الملفات التي تعذّرت معالجتها |
 | POST | `/admin/documents/{document}/retry` | إعادة المعالجة |
 
 ---
 
 ## 7. طبقة الذكاء الاصطناعي (LlmClient)
 
-الـControllers والـServices ما يعرفوش أي مزود ذكاء اصطناعي نستعملوا. يطلبوا الواجهة [LlmClient](../app/Services/Ai/LlmClient.php) بس:
+لا تعرف المتحكمات ولا الخدمات أي مزوّد ذكاء اصطناعي يُستخدم؛ فهي تتعامل مع الواجهة البرمجية [LlmClient](../app/Services/Ai/LlmClient.php) فقط:
 
 ```php
 interface LlmClient
@@ -273,16 +273,16 @@ interface LlmClient
 }
 ```
 
-والمكان الوحيد اللي يحدد المزود هو [AppServiceProvider](../app/Providers/AppServiceProvider.php)، حسب `AI_PROVIDER`.
+والموضع الوحيد الذي يحدد المزوّد هو [AppServiceProvider](../app/Providers/AppServiceProvider.php)، وفق قيمة `AI_PROVIDER`.
 
-**باش تزيد مزود جديد (مثلاً OpenAI):**
+**لإضافة مزوّد جديد (مثل OpenAI):**
 
-1. اصنع `app/Services/Ai/OpenAiClient.php` يطبّق `LlmClient`.
-2. زيد إعداداته في `config/ai.php`.
-3. زيد سطر في الـ`match` في `AppServiceProvider`: `'openai' => $app->make(OpenAiClient::class)`.
-4. حط `AI_PROVIDER=openai` في `.env`.
+1. أنشئ الصنف `app/Services/Ai/OpenAiClient.php` بحيث يطبّق الواجهة `LlmClient`.
+2. أضف إعداداته في `config/ai.php`.
+3. أضف سطراً في تعبير `match` داخل `AppServiceProvider`: `'openai' => $app->make(OpenAiClient::class)`.
+4. اضبط `AI_PROVIDER=openai` في ملف `.env`.
 
-ولا سطر في الـControllers يتبدل. المشروع بدا بـClaude وتحوّل لـGemini بالطريقة هذي.
+ولا يتغير أي سطر في المتحكمات. وبهذه الطريقة انتقل المشروع من Claude إلى Gemini.
 
 ---
 
@@ -291,37 +291,37 @@ interface LlmClient
 | المفتاح | القيمة | المعنى |
 |---|---|---|
 | `rag.chunk_tokens` | 800 | حجم الجزء |
-| `rag.chunk_overlap_tokens` | 100 | التداخل بين الأجزاء |
-| `rag.top_k` | 6 | عدد الأجزاء اللي تتبعت مع كل سؤال |
-| `rag.history_messages` | 10 | عدد الرسائل السابقة اللي تتبعت |
-| `voyage.dimensions` | 1024 | حجم المتجه (لازم يساوي العمود في القاعدة) |
-| `voyage.batch_size` | 128 | عدد الأجزاء في كل طلب لـVoyage |
-| `limits.max_document_size_mb` | 20 | أقصى حجم للملف |
-| `limits.max_document_pages` | 300 | أقصى عدد صفحات |
-| `storage.disk` | `supabase` أو `local` | يتحدد بروحه حسب وجود `SUPABASE_S3_ENDPOINT` |
+| `rag.chunk_overlap_tokens` | 100 | مقدار التداخل بين الأجزاء |
+| `rag.top_k` | 6 | عدد الأجزاء المرسلة مع كل سؤال |
+| `rag.history_messages` | 10 | عدد الرسائل السابقة المرسلة |
+| `voyage.dimensions` | 1024 | طول المتجه (يجب أن يطابق العمود في قاعدة البيانات) |
+| `voyage.batch_size` | 128 | عدد الأجزاء في كل طلب إلى Voyage |
+| `limits.max_document_size_mb` | 20 | الحد الأقصى لحجم الملف |
+| `limits.max_document_pages` | 300 | الحد الأقصى لعدد الصفحات |
+| `storage.disk` | `supabase` أو `local` | يُحدَّد تلقائياً بحسب وجود `SUPABASE_S3_ENDPOINT` |
 
 ---
 
 ## 9. الصلاحيات والحدود
 
-- **Policies** في [app/Policies](../app/Policies): الطالب يوصل لمقرراته وملفاته ومحادثاته وامتحاناته بس. والاختبارات تتأكد من هذا بمحاولات وصول من طالب ثاني.
-- **`EnsureUserIsActive`**: الحساب اللي عطّله الأدمن ما يقدرش يستعمل التطبيق.
-- **`can:admin`**: صفحات الإدارة للأدمن بس.
-- **[UsageLimiter](../app/Services/Usage/UsageLimiter.php)**: يحسب استهلاك اليوم من `ai_usage_logs` ويمنع الطلب لو تعدى الحد (الدردشة ترجع HTTP 429).
+- **السياسات (Policies)** في [app/Policies](../app/Policies): لا يصل الطالب إلا إلى مقرراته وملفاته ومحادثاته واختباراته. وتتحقق الاختبارات الآلية من ذلك بمحاولات وصول من طالب آخر.
+- **`EnsureUserIsActive`**: يمنع الحساب الذي أوقفه المشرف من استخدام التطبيق.
+- **`can:admin`**: يقصر صفحات الإدارة على المشرف.
+- **[UsageLimiter](../app/Services/Usage/UsageLimiter.php)**: يحسب استهلاك اليوم من الجدول `ai_usage_logs`، ويرفض الطلب عند تجاوز الحد (تُرجع المحادثة الرمز HTTP 429).
 
 ---
 
 ## 10. قرارات التصميم (Design Decisions)
 
-| القرار | ليش | التمن اللي قبلناه |
+| القرار | المسوّغ | الثمن المقبول |
 |---|---|---|
-| **Laravel** | كل شي جاهز (Auth، Queues، Policies، Migrations) | مكتبات الذكاء الاصطناعي في PHP أقل من Python، فكتبنا الـRAG بأيدينا |
-| **Inertia بدل SPA و API منفصلين** | مشروع واحد ونشر واحد، بدون CORS ولا توكنات | ما فيش API عام؛ تطبيق موبايل يحتاج Laravel Sanctum |
-| **pgvector بدل قاعدة متجهات مخصصة** | قاعدة وحدة: الصلاحيات `WHERE` عادي، والحذف `cascade` | القواعد المخصصة (Pinecone، Qdrant) أقوى على ملايين المتجهات، واحنا ما نحتاجوهاش |
-| **`LlmClient` interface** | تبديل المزود في ملف واحد | طبقة كود زيادة |
-| **Gemini (الخطة المجانية)** | بدون تكلفة | حدود طلبات، وGoogle تقدر تستعمل بيانات الخطة المجانية لتحسين خدماتها |
-| **Voyage AI للمتجهات** | جودة عالية ويدعم العربي | مزود ومفتاح إضافي، وتبديله بعدين يحتاج إعادة معالجة كل الملفات |
-| **`smalot/pdfparser`** | PHP خالص، ما يحتاجش تثبيت برامج على السيرفر | أضعف من `pdftotext` في التنسيقات المعقدة والعربي، وما يقراش الصور. معزول في `PdfTextExtractor` باش يتبدل بسهولة |
-| **Queue على قاعدة البيانات** | ما يحتاجش Redis | أبطأ من Redis، وهذا ما يبانش على حجمنا. التحويل سطر في `.env` |
-| **SSE بدل WebSockets** | الاتجاه واحد (السيرفر يبعث)، وSSE أبسط وما يحتاجش سيرفر إضافي | يحجز عملية PHP طول وقت الإجابة |
-| **Data API طافية وRLS مفعّل** | المتصفح ما يكلمش القاعدة، فالباب مسكّر | الصلاحيات في Laravel Policies موش في القاعدة |
+| **Laravel** | يوفّر كل ما يلزم جاهزاً (المصادقة، والمهام الخلفية، والسياسات، وملفات الترحيل) | مكتبات الذكاء الاصطناعي في PHP أقل منها في Python، فكُتبت آلية RAG يدوياً |
+| **Inertia بدلاً من SPA وواجهة API منفصلة** | مشروع واحد ونشر واحد، دون الحاجة إلى CORS أو رموز وصول | لا توجد واجهة API عامة؛ ويتطلب تطبيق الجوال إضافة Laravel Sanctum |
+| **pgvector بدلاً من قاعدة متجهات مخصصة** | قاعدة بيانات واحدة: الصلاحيات شرط `WHERE` عادي، والحذف متسلسل `cascade` | القواعد المخصصة (Pinecone، Qdrant) أقوى مع ملايين المتجهات، وهو حجم لا يحتاجه المشروع |
+| **الواجهة `LlmClient`** | تغيير المزوّد من ملف واحد | طبقة كود إضافية |
+| **Gemini (الخطة المجانية)** | بلا تكلفة | حدود على عدد الطلبات، ويحق لـGoogle استخدام بيانات الخطة المجانية لتحسين خدماتها |
+| **Voyage AI للمتجهات** | جودة عالية ودعم جيد للعربية | مزوّد ومفتاح إضافيان، وتغييره لاحقاً يتطلب إعادة معالجة جميع الملفات |
+| **`smalot/pdfparser`** | مكتبة PHP خالصة لا تتطلب تثبيت برامج على الخادم | أضعف من `pdftotext` في التنسيقات المعقدة والنص العربي، ولا تقرأ الصور. وهي معزولة في `PdfTextExtractor` ليسهل استبدالها |
+| **المهام الخلفية على قاعدة البيانات** | لا تتطلب Redis | أبطأ من Redis، وهو فرق لا يظهر بهذا الحجم، والتحويل سطر واحد في `.env` |
+| **SSE بدلاً من WebSockets** | الاتصال في اتجاه واحد (من الخادم)، وSSE أبسط ولا يتطلب خادماً إضافياً | يحجز عملية PHP طوال مدة الإجابة |
+| **تعطيل Data API وتفعيل RLS** | لا يتصل المتصفح بقاعدة البيانات، فالمنفذ مغلق | تُطبَّق الصلاحيات في سياسات Laravel لا في قاعدة البيانات |

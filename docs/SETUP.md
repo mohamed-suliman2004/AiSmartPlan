@@ -57,8 +57,8 @@ php -m
 ## 2. تنزيل المشروع (Clone)
 
 ```bash
-git clone https://github.com/mohamed-suliman2004/AISmartPlan.git
-cd AISmartPlan
+git clone https://github.com/mohamed-suliman2004/AiSmartPlan.git
+cd AiSmartPlan
 ```
 
 ---

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none" role="img" aria-label="AISmartPlan logo">
+  <defs>
+    <linearGradient id="aisp-bg" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#8B5CF6"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="28" fill="url(#aisp-bg)"/>
+  <!-- Same mark as resources/js/components/app-logo-icon.tsx: an open book with an AI sparkle -->
+  <g transform="translate(12 19) scale(2.4)" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 12.5C6 11.1193 7.11929 10 8.5 10H15.5C17.9853 10 20 12.0147 20 14.5V31.5C20 30.1193 18.8807 29 17.5 29H8.5C7.11929 29 6 27.8807 6 26.5V12.5Z"/>
+    <path d="M34 12.5C34 11.1193 32.8807 10 31.5 10H24.5C22.0147 10 20 12.0147 20 14.5V31.5C20 30.1193 21.1193 29 22.5 29H31.5C32.8807 29 34 27.8807 34 26.5V12.5Z"/>
+    <path d="M20 3L21.75 7.25L26 9L21.75 10.75L20 15L18.25 10.75L14 9L18.25 7.25L20 3Z" fill="#FFFFFF" stroke="none"/>
+  </g>
+</svg>
